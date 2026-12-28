@@ -1,0 +1,31 @@
+# Render 一键部署蓝图：把项目推到 GitHub 后，在 Render 新建 Blueprint 即可
+services:
+  - type: web
+    name: skyroute-agent
+    runtime: python
+    region: singapore
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      # 在 Render 控制台 Environment 中填写真实值（不要提交到仓库）：
+      - key: LLM_PROVIDER
+        value: deepseek
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://api.deepseek.com/v1
+      - key: LLM_MODEL
+        value: deepseek-chat
+      # 可选：低空平台
+      # - key: PLATFORM_BASE_URL
+      #   sync: false
+      # - key: PLATFORM_USERNAME
+      #   sync: false
+      # - key: PLATFORM_PASSWORD
+      #   sync: false
+      # 可选：语音模型路径（需要同时安装 requirements-voice.txt，免费实例磁盘/内存通常不够）
+      # - key: WHISPER_MODEL_PATH
+      #   sync: false

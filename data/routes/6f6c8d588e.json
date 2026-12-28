@@ -1,0 +1,83 @@
+{
+  "route_name": "办公区矩形训练航线",
+  "shape": "rect",
+  "shape_label": "矩形",
+  "center": {
+    "lng": 116.4074,
+    "lat": 39.9042
+  },
+  "parameters": {
+    "route_name": "办公区矩形训练航线",
+    "shape": "rect",
+    "center": {
+      "lng": 116.4074,
+      "lat": 39.9042
+    },
+    "radius": 200.0,
+    "width": 300.0,
+    "height": 400.0,
+    "altitude": 80.0,
+    "speed": 5.0,
+    "waypoint_count": 8,
+    "heading": 0.0
+  },
+  "waypoints": [
+    {
+      "lng": 116.4056435,
+      "lat": 39.9024034,
+      "alt": 80.0,
+      "heading": 0.0,
+      "speed": 5.0
+    },
+    {
+      "lng": 116.4091565,
+      "lat": 39.9024034,
+      "alt": 80.0,
+      "heading": 0.0,
+      "speed": 5.0
+    },
+    {
+      "lng": 116.4091565,
+      "lat": 39.9059966,
+      "alt": 80.0,
+      "heading": 0.0,
+      "speed": 5.0
+    },
+    {
+      "lng": 116.4056435,
+      "lat": 39.9059966,
+      "alt": 80.0,
+      "heading": 0.0,
+      "speed": 5.0
+    },
+    {
+      "lng": 116.4056435,
+      "lat": 39.9024034,
+      "alt": 80.0,
+      "heading": 0.0,
+      "speed": 5.0
+    }
+  ],
+  "safety_passed": true,
+  "issues": [],
+  "violations": [],
+  "zones_checked": [
+    {
+      "lng": 116.4,
+      "lat": 39.9042,
+      "radius_m": 120.0,
+      "index": 1
+    }
+  ],
+  "stats": {
+    "waypoint_count": 5,
+    "distance_m": 1398.4,
+    "duration_s": 279.7,
+    "max_radius_m": 249.7,
+    "altitude_m": 80.0,
+    "speed_mps": 5.0
+  },
+  "zones_source": "示例数据",
+  "created_at": "2026-12-28T09:47:29",
+  "route_id": "6f6c8d588e"
+}

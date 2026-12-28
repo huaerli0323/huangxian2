@@ -1,0 +1,6 @@
+# 可选：启用 Whisper 微调语音转写时再安装（体积较大）
+-r requirements.txt
+torch>=2.1
+transformers>=4.38
+soundfile>=0.12
+numpy>=1.24
