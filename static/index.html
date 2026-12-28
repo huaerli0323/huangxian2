@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>云翼 SkyRoute · 自然语言航线规划 Agent</title>
+<meta name="description" content="云翼 SkyRoute：把一句话变成安全可飞的无人机航线。支持多工具 Agent、禁飞区与气象校验、航线可视化、低空平台写入，可接入任意 OpenAI 兼容大模型。">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/styles.css?v=2.0.0">
+</head>
+<body>
+
+<!-- ========== 顶部导航 ========== -->
+<nav class="nav">
+  <div class="nav-in">
+    <a class="logo" href="#top" aria-label="云翼 SkyRoute 首页">
+      <span class="mark" aria-hidden="true">✈</span>
+      云翼 SkyRoute <small>Route Agent</small>
+    </a>
+    <div class="nav-links">
+      <a href="#top">首页</a>
+      <a href="#app">规划助手</a>
+      <a href="#features">能力</a>
+      <a href="#connect">接入大模型</a>
+      <a href="#how">工作流程</a>
+    </div>
+    <div class="nav-actions">
+      <button class="theme-btn" id="themeBtn" type="button" title="切换明暗主题" aria-label="切换明暗主题">🌙</button>
+      <button class="cta-sm ghost" id="openSettingsTop" type="button">⚙ 模型设置</button>
+      <button class="cta-sm" id="heroStartTop" type="button">开始规划 →</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ========== Hero ========== -->
+<header class="hero" id="top">
+  <div class="wrap hero-in">
+    <div>
+      <span class="hello"><span class="spark">🛰️</span> AI Route Planning Agent · 网站版</span>
+      <h1>把一句话，<br>变成<span class="grad">安全可飞</span>的航线</h1>
+      <p class="lead">不用记经纬度和航点格式。告诉 Agent 你想怎么飞，它会<b>查禁飞区、看气象、算航点、做安全校验</b>，并把通过校验的航线写入低空平台或保存到本地。</p>
+      <div class="hero-btns">
+        <button class="btn-p" id="heroStart" type="button">🚀 立即规划一条航线</button>
+        <button class="btn-g" id="heroLearn" type="button">看看它能做什么</button>
+      </div>
+      <div class="hero-trust">
+        <span><i></i> 5 个规划工具</span>
+        <span><i></i> 3 种航线形状</span>
+        <span><i></i> OpenAI / DeepSeek / 通义 / Ollama 均可接入</span>
+      </div>
+    </div>
+
+    <div class="hero-card" id="previewCard">
+      <div class="hc-top">
+        <span class="t">SKYROUTE · 实时规划预览</span>
+        <span class="hc-badge" id="heroBadge">加载中…</span>
+      </div>
+      <div class="hero-map-box">
+        <svg id="heroMap" class="map-svg" viewBox="0 0 440 260" role="img" aria-label="示例航线预览"></svg>
+      </div>
+      <div class="hc-shapes" id="heroShapes" role="tablist" aria-label="切换预览航线形状">
+        <button type="button" class="active" data-shape="circle" role="tab">圆形环绕</button>
+        <button type="button" data-shape="rect" role="tab">矩形区域</button>
+        <button type="button" data-shape="line" role="tab">直线航段</button>
+      </div>
+      <div class="hc-grid">
+        <div class="hc-cell"><div class="k">航点数</div><div class="v" id="hcWp">--</div></div>
+        <div class="hc-cell"><div class="k">飞行高度</div><div class="v" id="hcAlt">--</div></div>
+        <div class="hc-cell"><div class="k">半径 / 尺寸</div><div class="v" id="hcSize">--</div></div>
+        <div class="hc-cell"><div class="k">预计航程</div><div class="v" id="hcDist">--</div></div>
+      </div>
+      <div class="hc-foot">
+        <span id="heroFoot">正在做安全校验…</span>
+        <b id="heroEnter" role="button" tabindex="0">进入工作台 →</b>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ========== 统计条 ========== -->
+<div class="wrap stats-wrap reveal">
+  <div class="stats">
+    <div class="stat"><div class="n">5</div><div class="l">注册工具 · 自动调度</div></div>
+    <div class="stat"><div class="n">120 m</div><div class="l">合规飞行高度上限</div></div>
+    <div class="stat"><div class="n">1000 m</div><div class="l">圆形航线半径上限</div></div>
+    <div class="stat"><div class="n">8 种</div><div class="l">大模型服务预置</div></div>
+  </div>
+</div>
+
+<!-- ========== 规划工作台 ========== -->
+<section id="app">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="tag">INTERACTIVE WORKSPACE</div>
+      <h2>航线规划工作台</h2>
+      <p>在左侧用自然语言描述飞行需求，Agent 会自动选择工具并执行。工具调用过程完全透明，规划结果实时显示在右侧航线工作台；对话与航线保存在本机 SQLite。</p>
+    </div>
+
+    <div class="app-shell reveal">
+      <div class="app-bar">
+        <div class="title">
+          <span>🛩️ SkyRoute Agent</span>
+          <span id="modeBadge" class="badge">加载中…</span>
+          <span id="platformBadge" class="badge">平台状态加载中…</span>
+        </div>
+        <div class="app-bar-right">
+          <span class="meta">模型：<code id="modelInfo">--</code></span>
+          <button class="mini-btn" id="openSettingsApp" type="button">⚙ 模型设置</button>
+        </div>
+      </div>
+
+      <div class="layout">
+        <!-- 历史会话 -->
+        <aside class="sidebar">
+          <button class="newbtn" id="newConv" type="button">＋ 新建对话</button>
+          <h5>历史会话</h5>
+          <div class="convlist" id="convlist"></div>
+          <p class="sidebar-note">会话标题取首条提问，最多保留最近 60 条。删除会话不会删除已保存的航线。</p>
+        </aside>
+
+        <!-- 对话区 -->
+        <div class="main">
+          <div class="chat">
+            <div class="msgs" id="msgs"></div>
+            <div class="examples" id="examples">
+              <button type="button">在办公区上空 60 米绕一圈，半径 200 米</button>
+              <button type="button">规划一个矩形航线，宽 300 米、长 400 米，高度 80 米</button>
+              <button type="button">从北京飞到上海，高度 100 米，5 个航点</button>
+              <button type="button">查一下禁飞区和天气</button>
+              <button type="button">查看在线设备</button>
+              <button type="button">保存刚才的航线</button>
+            </div>
+            <div class="inputbar">
+              <button class="mic-btn" id="micBtn" type="button" title="语音输入" aria-label="语音输入">🎤</button>
+              <input id="q" type="text" placeholder="描述飞行任务，例如：在园区上空 80 米绕一圈，半径 300 米" autocomplete="off" aria-label="飞行需求">
+              <button class="send-btn" id="sendBtn" type="button">发送</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 航线工作台 -->
+        <aside class="workbench" id="workbench">
+          <div class="wb-head">
+            <h4>🗺️ 航线工作台</h4>
+            <span class="badge" id="wbBadge">等待规划</span>
+          </div>
+          <div class="wb-map">
+            <svg id="map" class="map-svg" viewBox="0 0 360 250" role="img" aria-label="当前航线地图"></svg>
+            <div class="map-empty" id="mapEmpty">
+              <div class="big">🛫</div>
+              <div>还没有航线<br>在左侧说出你的飞行需求</div>
+            </div>
+          </div>
+          <div class="wb-summary" id="wbSummary">
+            规划结果会显示在这里：航线参数、安全校验、航点数与预计航程。
+          </div>
+          <div class="wb-actions">
+            <button class="btn-p" id="saveRouteBtn" type="button" disabled>保存到平台</button>
+            <button class="btn-g" id="downloadBtn" type="button" disabled>导出 JSON</button>
+          </div>
+          <details class="wb-details" open>
+            <summary>航点清单 <span id="wpCount">0 个航点</span></summary>
+            <div class="table-wrap" id="wpTable"></div>
+          </details>
+          <p class="wb-note"><b>安全规则：</b>高度 ≤ 120m、圆形半径 ≤ 1000m；校验全部航点与航段是否进入或穿越禁飞区。保存时若低空平台不可用，会自动降级保存到本地。</p>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 能力卡片 ========== -->
+<section id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="tag">CAPABILITIES</div>
+      <h2>它不只是聊天，而是能办事的 Agent</h2>
+      <p>点击任意卡片，会自动跳到工作台并发送示例需求，直接看工具调用与航线结果。</p>
+    </div>
+    <div class="cards reveal">
+      <div class="card" data-example="在办公区上空 60 米绕一圈，半径 200 米">
+        <div class="ico">🗣️</div>
+        <h3>自然语言规划</h3>
+        <p>说「绕一圈」「矩形区域」「从北京飞到上海」即可，Agent 自动抽取形状、高度、半径、速度与航点数量。</p>
+        <span class="go">试一试 →</span>
+      </div>
+      <div class="card" data-example="规划一个矩形航线，宽 300 米、长 400 米，高度 80 米">
+        <div class="ico">📐</div>
+        <h3>三种航线几何</h3>
+        <p>圆形环绕、矩形区域、直线航段，全部自动换算成经纬度航点，并估算航程与飞行时间。</p>
+        <span class="go">试一试 →</span>
+      </div>
+      <div class="card" data-example="在办公区上空 60 米绕一圈，半径 600 米">
+        <div class="ico">🛡️</div>
+        <h3>安全校验与自动避让</h3>
+        <p>检查高度、半径、航点落入禁飞区与航段穿越禁飞区；不通过时自动调整并重试，最多 3 次。</p>
+        <span class="go">试一试 →</span>
+      </div>
+      <div class="card" data-example="查一下禁飞区和天气">
+        <div class="ico">🌤️</div>
+        <h3>禁飞区与实时气象</h3>
+        <p>对接低空平台区域接口；气象优先读取 Open-Meteo 实时数据，综合风速、阵风与天气码给出适航判断。</p>
+        <span class="go">试一试 →</span>
+      </div>
+      <div class="card" data-example="查看在线设备">
+        <div class="ico">🔌</div>
+        <h3>低空平台直连</h3>
+        <p>配置平台地址与账号后自动登录拿 Token，查询设备、区域，并把航线写入 <code>POST /api/routes</code>。</p>
+        <span class="go">试一试 →</span>
+      </div>
+      <div class="card" data-settings="1">
+        <div class="ico">🤖</div>
+        <h3>任意大模型接入</h3>
+        <p>DeepSeek、通义千问、智谱、Kimi、硅基流动、OpenAI、Ollama 本地模型，或任意 OpenAI 兼容接口。</p>
+        <span class="go">配置模型 →</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 接入大模型 ========== -->
+<section id="connect">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="tag">CONNECT YOUR LLM</div>
+      <h2>接入你的大模型</h2>
+      <p>沿用 OpenAI 兼容协议，不绑定厂商。可以直接在网页里填写并保存，也可以用环境变量部署。</p>
+    </div>
+    <div class="connect-grid reveal">
+      <div class="connect-box">
+        <h3>🔑 在网页里完成配置</h3>
+        <p>点击「模型设置」，选择服务商并填写 API Key，测试连接通过后保存即可生效，不需要重启服务。密钥只保存在服务端 <code>data/settings.json</code>，页面只显示掩码。</p>
+        <div class="provider-chips">
+          <span class="provider-chip">DeepSeek<span>deepseek-chat</span></span>
+          <span class="provider-chip">通义千问<span>qwen-plus</span></span>
+          <span class="provider-chip">智谱 GLM<span>glm-4-flash</span></span>
+          <span class="provider-chip">Kimi<span>moonshot-v1-8k</span></span>
+          <span class="provider-chip">硅基流动<span>Qwen2.5</span></span>
+          <span class="provider-chip">OpenAI<span>gpt-4o-mini</span></span>
+          <span class="provider-chip">Ollama 本地<span>qwen3:8b</span></span>
+          <span class="provider-chip">自定义<span>OpenAI 兼容</span></span>
+        </div>
+        <div class="connect-actions">
+          <button class="btn-p" id="openSettingsConnect" type="button">⚙ 打开模型设置</button>
+          <button class="btn-g" id="testCurrentBtn" type="button">测试当前连接</button>
+        </div>
+        <div class="test-result" id="connectTestResult"></div>
+        <ul class="connect-list">
+          <li>原生 Function Calling，由模型自主决定调用哪个工具；不支持 tools 的接口会自动降级为 JSON prompt 决策。</li>
+          <li>没填 Key 也能体验：演示模式用规则解析相同需求，执行同一套工具注册表。</li>
+          <li>支持自定义 Base URL，可接企业内网网关、vLLM、One API、New API 等。</li>
+          <li>可选的 Whisper 微调语音转写：配置 <code>WHISPER_MODEL_PATH</code> 后启用。</li>
+        </ul>
+      </div>
+
+      <div class="code-box">
+        <h3>⌨️ 用环境变量启动</h3>
+        <p>复制为 <code>.env</code>，或直接设置到系统环境变量 / 部署平台 Environment。环境变量优先作为初始配置。</p>
+        <pre># 1. 安装并启动
+pip install -r requirements.txt
+python app.py
+
+# 2. 接入任意 OpenAI 兼容大模型（任选一种写法）
+LLM_PROVIDER=deepseek
+LLM_API_KEY=sk-你的密钥
+LLM_BASE_URL=https://api.deepseek.com/v1
+LLM_MODEL=deepseek-chat
+
+# 也兼容原项目的 OPENAI_* 写法
+# OPENAI_API_KEY=sk-你的密钥
+# OPENAI_BASE_URL=https://api.openai.com/v1
+# OPENAI_MODEL=gpt-4o-mini
+
+# 3. 可选：Ollama 本地模型（无需 Key）
+# LLM_PROVIDER=ollama
+# LLM_BASE_URL=http://localhost:11434/v1
+# LLM_MODEL=qwen3:8b
+
+# 4. 可选：低空平台对接
+PLATFORM_BASE_URL=http://192.168.1.100:8080
+PLATFORM_USERNAME=admin
+PLATFORM_PASSWORD=your-password</pre>
+        <div class="code-steps">
+          <div><b>1</b><span>启动后打开 <code>http://127.0.0.1:8000</code></span></div>
+          <div><b>2</b><span>右上角「模型设置」可以随时切换模型或清空 Key 回到演示模式</span></div>
+          <div><b>3</b><span>部署到 Render / Railway / Docker 时，只需配置环境变量</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========== 工作流程 ========== -->
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="tag">HOW IT WORKS</div>
+      <h2>一句话背后的完整闭环</h2>
+      <p>从理解需求到写入平台，每一步都有工具调用日志可追溯。</p>
+    </div>
+    <div class="steps reveal">
+      <div class="step"><span class="big-ico">1</span><div class="num">STEP 01</div><h3>描述需求</h3><p>说形状、高度、半径、速度或起终点。没有给坐标时默认使用北京中心点；也可以直接说城市名。</p></div>
+      <div class="step"><span class="big-ico">2</span><div class="num">STEP 02</div><h3>自主调度工具</h3><p>模型通过 Function Calling 先查禁飞区与气象，再生成航点；校验不通过会调整参数重试，过程写入调用日志。</p></div>
+      <div class="step"><span class="big-ico">3</span><div class="num">STEP 03</div><h3>校验并保存</h3><p>安全通过后写入低空平台 <code>POST /api/routes</code>，同时保留本地 JSON 备份，并在右侧工作台展示地图与航点表。</p></div>
+    </div>
+    <div class="arch-row reveal">
+      <span class="arch-pill"><b>需求</b> 自然语言</span>
+      <span class="arch-pill"><b>模型</b> OpenAI 兼容 / Ollama</span>
+      <span class="arch-pill"><b>工具</b> 5 个注册工具</span>
+      <span class="arch-pill"><b>存储</b> SQLite + JSON</span>
+      <span class="arch-pill"><b>输出</b> 地图 / 航点 / 平台</span>
+      <span class="arch-pill"><b>流式</b> SSE 日志与回答</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-links">
+      <a href="#app">规划助手</a>
+      <a href="#features">能力</a>
+      <a href="#connect">接入大模型</a>
+      <a href="#how">工作流程</a>
+      <a href="#top">回到顶部</a>
+    </div>
+    <div>© <span id="year"></span> 云翼 SkyRoute · FastAPI + SQLite + OpenAI 兼容大模型 · 让每一次起飞都有据可查</div>
+  </div>
+</footer>
+
+<!-- ========== 模型与平台设置弹窗 ========== -->
+<div class="modal-mask" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="settingsTitle">模型与平台设置</h3>
+        <p>配置保存在服务端本机，页面只显示掩码。保存后立即生效，无需重启。</p>
+      </div>
+      <button class="modal-close" id="settingsClose" type="button" aria-label="关闭设置">×</button>
+    </div>
+    <div class="modal-status" id="settingsStatus">正在读取当前配置…</div>
+
+    <div class="form-grid">
+      <div class="field full">
+        <label for="adminPassword">管理员密码 <em id="adminPasswordHint">本地开发可留空</em></label>
+        <input id="adminPassword" type="password" placeholder="公网部署时填写服务端设置的 ADMIN_PASSWORD" autocomplete="off">
+        <div class="hint">只有公网部署且服务端设置了 <code>ADMIN_PASSWORD</code> 时才需要；用于保护模型与平台配置，防止他人篡改。</div>
+      </div>
+    </div>
+
+    <div class="form-section-title">大模型 <small>OpenAI 兼容接口</small></div>
+    <div class="form-grid">
+      <div class="field full">
+        <label for="providerSelect">模型服务商</label>
+        <select id="providerSelect"></select>
+        <div class="hint" id="providerHint"></div>
+      </div>
+      <div class="field">
+        <label for="llmBase">Base URL</label>
+        <input id="llmBase" type="url" placeholder="https://api.deepseek.com/v1" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="llmModel">模型名</label>
+        <input id="llmModel" type="text" placeholder="deepseek-chat" autocomplete="off">
+      </div>
+      <div class="field full">
+        <label for="llmKey">API Key <em id="llmKeyHint">未设置</em></label>
+        <input id="llmKey" type="password" placeholder="sk-..." autocomplete="off">
+        <div class="hint">留空表示保持已保存的密钥不变。Ollama 本地模型和无需鉴权的内网服务可以留空。</div>
+      </div>
+      <div class="field full">
+        <label for="llmTemp">温度 temperature <em>越低越稳定，越高越发散</em></label>
+        <div class="temp-row">
+          <input id="llmTemp" type="range" min="0" max="1" step="0.05" value="0.2">
+          <output id="tempVal" for="llmTemp">0.2</output>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-g" id="testLlmBtn" type="button">测试连接</button>
+      <button class="link-btn" id="demoModeBtn" type="button">清空 Key，使用演示模式</button>
+    </div>
+    <div class="test-result" id="llmTestResult"></div>
+
+    <hr class="modal-divider">
+    <div class="form-section-title">低空平台对接 <small>可选，留空则使用示例数据</small></div>
+    <div class="form-grid">
+      <div class="field full">
+        <label for="platformBase">平台地址</label>
+        <input id="platformBase" type="url" placeholder="http://192.168.1.100:8080" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="platformUser">登录账号</label>
+        <input id="platformUser" type="text" placeholder="admin" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="platformPass">登录密码 <em id="platformPassHint">未设置</em></label>
+        <input id="platformPass" type="password" placeholder="留空则不修改" autocomplete="new-password">
+      </div>
+      <div class="field full">
+        <label for="platformToken">直接填 Token <em id="platformTokenHint">可选</em></label>
+        <input id="platformToken" type="password" placeholder="已拿到 JWT 时可跳过账号密码登录" autocomplete="off">
+        <div class="hint">填了账号密码会自动调用 <code>POST /api/auth/login</code>；Token 与账号密码二选一即可。</div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-g" id="testPlatformBtn" type="button">测试平台连接</button>
+    </div>
+    <div class="test-result" id="platformTestResult"></div>
+
+    <div class="modal-actions" style="margin-top:18px">
+      <span class="spacer"></span>
+      <button class="btn-g" id="cancelSettingsBtn" type="button">取消</button>
+      <button class="btn-p" id="saveSettingsBtn" type="button">保存全部设置</button>
+    </div>
+    <p class="modal-footnote">安全提示：API Key 与平台密码以明文保存在服务器本机 <code>data/settings.json</code> 中，请勿将该项目文件或 data 目录直接公开上传到代码仓库；生产环境建议改用环境变量或密钥管理服务。</p>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script src="/static/app.js?v=2.0.0"></script>
+</body>
+</html>
