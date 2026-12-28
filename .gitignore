@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+data/
+planned_route.json
+.pytest_cache/
+*.log
+.DS_Store

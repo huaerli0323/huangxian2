@@ -398,14 +398,26 @@ def _parse_demo_request(question: str) -> dict:
             args["city"] = cities[0]
             args["end_city"] = cities[1]
 
-    altitude = _first_number(
-        [
-            r"(?:飞行高度|规划高度|高度|海拔)\s*(?:为|是|设为|调整到|[:：=])?\s*(\d+(?:\.\d+)?)\s*(?:米|m)?",
-            r"(\d+(?:\.\d+)?)\s*(?:米|m)\s*(?:高空|高度|高)",
-            r"上空\s*(\d+(?:\.\d+)?)\s*(?:米|m)",
-        ],
+    # 高度：支持米/m、km/千米/公里（后者换算为米），避免把「1km」读成「1 米」
+    altitude = None
+    _alt = re.search(
+        r"(?:飞行高度|规划高度|高度|海拔)\s*(?:为|是|设为|调整到|[:：=])?\s*(\d+(?:\.\d+)?)\s*(km|千米|公里|米|m)?",
         text,
+        flags=re.I,
     )
+    if _alt:
+        altitude = float(_alt.group(1))
+        unit = (_alt.group(2) or "").lower()
+        if unit in ("km", "千米", "公里"):
+            altitude *= 1000
+    if altitude is None:
+        altitude = _first_number(
+            [
+                r"(\d+(?:\.\d+)?)\s*(?:米|m)\s*(?:高空|高度|高)",
+                r"上空\s*(\d+(?:\.\d+)?)\s*(?:米|m)",
+            ],
+            text,
+        )
     if altitude is not None:
         args["altitude"] = altitude
 
@@ -467,9 +479,10 @@ def _parse_demo_request(question: str) -> dict:
     # 「保存刚才的航线」只是在保存，不应被「航线」二字误判成重新规划
     wants_plan = plan_core or ("航线" in text and not save_intent)
     wants_save = save_intent
-    wants_weather = any(word in text for word in ("天气", "气象", "风速", "温度", "下雨", "适航"))
+    wants_weather = any(word in text for word in ("天气", "气象", "风速", "温度", "下雨", "适航", "雷电", "雷雨", "暴雨", "大风", "台风", "冰雹", "雷暴"))
     wants_zones = any(word in text for word in ("禁飞", "限飞", "管制", "空域"))
     wants_devices = any(word in text for word in ("设备", "机场", "电量", "在线无人机"))
+    danger_weather = any(word in text for word in ("雷电", "雷雨", "雷暴", "打雷", "暴雨", "大风", "台风", "冰雹", "暴雪"))
 
     return {
         "args": args,
@@ -480,6 +493,7 @@ def _parse_demo_request(question: str) -> dict:
         "wants_weather": wants_weather,
         "wants_zones": wants_zones,
         "wants_devices": wants_devices,
+        "danger_weather": danger_weather,
     }
 
 
@@ -680,10 +694,15 @@ def _demo_mode(question: str) -> dict:
         final = attempts[-1].get("result") or {}
         final_ok = bool(attempts[-1].get("ok") and final.get("safety_passed"))
         save_log = None
-        if final_ok and not parsed["skip_save"]:
+        if final_ok and not parsed["skip_save"] and not parsed["danger_weather"]:
             save_log = run("save_route")
 
         lines: list[str] = []
+        if parsed["danger_weather"]:
+            lines.append("### ⚠️ 检测到雷电 / 强对流等恶劣天气，不建议起飞")
+            lines.append("- 为安全起见，本次只做规划与风险提示，**未自动保存航线**。")
+            lines.append("- 请结合实时气象确认适航条件后再执行；接入大模型或低空平台后可获取真实气象数据。")
+            lines.append("")
         if final_ok:
             lines.append("### ✅ 航线已规划完成")
             lines.extend(_plan_summary(final))
@@ -721,6 +740,9 @@ def _demo_mode(question: str) -> dict:
             if final.get("parameters"):
                 lines.append("- **最近一次参数**：")
                 lines.extend(_plan_summary(final, prefix="  "))
+        lines.append("")
+        lines.append("> ℹ️ 当前为**演示模式**（规则解析），只按固定句式理解地点、高度、半径等参数；"
+                     "像「5 个雷电」这类自由描述无法理解。在右上角「模型设置」接入大模型后即可听懂自然语言。")
         return base_result("\n".join(lines))
 
     if parsed["wants_zones"] or parsed["wants_weather"] or parsed["wants_devices"] or parsed["wants_save"]:
